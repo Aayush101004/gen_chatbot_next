@@ -1,4 +1,4 @@
-# Gem AI: A Full-Stack Next.js Chatbot
+# PurpleBot: A Full-Stack Next.js Chatbot
 This is a modern, secure, and full-stack chatbot application built with Next.js and TypeScript. It features a sophisticated backend that keeps all API keys safe on the server, while the frontend provides a clean, responsive, and themeable user interface.
 The application is a multi-talented assistant, capable of engaging in intelligent conversation, fetching real-time news, transcribing voice input, and performing analysis on a wide variety of uploaded files.
 
