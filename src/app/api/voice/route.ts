@@ -29,10 +29,9 @@ export async function POST(request: NextRequest) {
 
         const audioBuffer = await audioFile.arrayBuffer();
         const audioBase64 = Buffer.from(audioBuffer).toString('base64');
-    
-        // Using the flash model as requested
-        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
 
+        // Using the flash model as requested
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
         const payload = {
             contents: [
                 {
