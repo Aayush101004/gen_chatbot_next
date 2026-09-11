@@ -1,5 +1,6 @@
 'use client';
 
+import { signIn, signOut, useSession } from 'next-auth/react';
 import Image from 'next/image';
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import BotIcon from './components/BotIcon';
@@ -21,6 +22,7 @@ interface ChatMessage {
 }
 
 export default function Home(): React.ReactElement {
+  const { data: session } = useSession();
   const [userInput, setUserInput] = useState<string>('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -44,6 +46,15 @@ export default function Home(): React.ReactElement {
     setMessages([{ role: 'assistant', content: 'Hello! I am **PurpleBot**, your AI assistant. How can I help you today?' }]);
   }, []);
 
+  // Helper to catch and format raw rate-limit/quota errors cleanly
+  const formatFriendlyError = (rawMessage: string): string => {
+    const lower = rawMessage.toLowerCase();
+    if (lower.includes('quota') || lower.includes('exceeded') || lower.includes('429') || lower.includes('resource_exhausted')) {
+      return "⚠️ **API Quota Exceeded**: You have hit the rate limit for the Gemini API free tier. Please wait a minute before sending another message, or upgrade your plan in Google AI Studio.";
+    }
+    return `Error: ${rawMessage}`;
+  };
+
   const fetchNews = async (topic: string | null, signal: AbortSignal): Promise<string> => {
     try {
       const response = await fetch(`/api/news?topic=${topic || ''}`, { signal });
@@ -65,7 +76,7 @@ export default function Home(): React.ReactElement {
         return 'Request was aborted.';
       }
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      return `Error fetching news: ${errorMessage}`;
+      return formatFriendlyError(errorMessage);
     }
   };
 
@@ -167,7 +178,8 @@ export default function Home(): React.ReactElement {
         setMessages(prev => [...prev, { role: 'assistant', content: "Response interrupted." }]);
       } else {
         const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-        setMessages(prev => [...prev, { role: 'assistant', content: `Error: ${errorMessage}` }]);
+        const friendlyMessage = formatFriendlyError(errorMessage);
+        setMessages(prev => [...prev, { role: 'assistant', content: friendlyMessage }]);
       }
     } finally {
       setIsLoading(false);
@@ -246,7 +258,8 @@ export default function Home(): React.ReactElement {
             }
           } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            setMessages(prev => [...prev, { role: 'assistant', content: `Error: ${errorMessage}` }]);
+            const friendlyMessage = formatFriendlyError(errorMessage);
+            setMessages(prev => [...prev, { role: 'assistant', content: friendlyMessage }]);
           } finally {
             setIsLoading(false);
           }
@@ -284,7 +297,24 @@ export default function Home(): React.ReactElement {
           <Image src="/logo.png" alt="PurpleBot Logo" width={40} height={40} />
           <h1 className={`text-2xl font-bold ${theme === 'dark' ? 'text-[#CC66DA]' : 'text-[#9929EA]'}`}>PurpleBot</h1>
         </div>
-        <ThemeToggle theme={theme} setTheme={setTheme} />
+        <div className="flex items-center gap-4">
+          {!session ? (
+            <button
+              onClick={() => signIn('google')}
+              className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors ${theme === 'dark' ? 'bg-slate-800 text-white hover:bg-slate-700' : 'bg-slate-200 text-slate-800 hover:bg-slate-300'}`}
+            >
+              Connect Google
+            </button>
+          ) : (
+            <button
+              onClick={() => signOut()}
+              className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors ${theme === 'dark' ? 'bg-red-900/50 text-red-300 hover:bg-red-900/80' : 'bg-red-100 text-red-600 hover:bg-red-200'}`}
+            >
+              Disconnect
+            </button>
+          )}
+          <ThemeToggle theme={theme} setTheme={setTheme} />
+        </div>
       </header>
       <main className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="space-y-6">
@@ -292,10 +322,10 @@ export default function Home(): React.ReactElement {
             <div key={index} className={`flex items-start gap-4 ${msg.role === 'user' ? 'justify-end' : ''}`}>
               {msg.role === 'assistant' && <BotIcon />}
               <div className={`max-w-xl p-4 rounded-2xl shadow-sm ${msg.role === 'user'
-                  ? 'bg-[#9929EA] text-white rounded-br-none'
-                  : theme === 'dark'
-                    ? 'bg-[#1A1A1A] text-[#FAEB92] rounded-tl-none'
-                    : 'bg-white text-[#000000] rounded-tl-none'
+                ? 'bg-[#9929EA] text-white rounded-br-none'
+                : theme === 'dark'
+                  ? 'bg-[#1A1A1A] text-[#FAEB92] rounded-tl-none'
+                  : 'bg-white text-[#000000] rounded-tl-none'
                 }`}>
                 {msg.fileInfo && (
                   <div className={`mb-2 p-2 border rounded-lg text-sm ${theme === 'dark' ? 'border-purple-800 bg-[#CC66DA] text-[#000000]' : 'border-purple-200 bg-purple-100 text-purple-800'}`}>
@@ -341,7 +371,7 @@ export default function Home(): React.ReactElement {
             <PaperClipIcon />
           </button>
           <textarea
-            key={theme} // This key forces a re-render on theme change
+            key={theme}
             value={userInput}
             onChange={(e) => setUserInput(e.target.value)}
             onKeyPress={handleKeyPress}
@@ -364,7 +394,7 @@ export default function Home(): React.ReactElement {
           )}
         </div>
         <div className={`text-center text-xs mt-2 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
-          <p>Don&apos;t trust Gem blindly. It may generate false results.</p>
+          <p>Don&apos;t trust PurpleBot blindly. It may generate false results.</p>
         </div>
       </footer>
     </div>
